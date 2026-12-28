@@ -111,6 +111,21 @@ Console.WriteLine("\nD05 | Active Students | Open Sections | Unpaid Invoices");
 
 Console.WriteLine($"{dashboard.ActiveStudents} | {dashboard.OpenSections} | {dashboard.UnpaidInvoices}");
 
+// D06
+
+var now = DateTime.UtcNow;
+
+const string currency = "EGP";
+
+var overdue = await connection.ExecuteScalarAsync<decimal>("""
+    SELECT COALESCE(SUM(TotalAmount - PaidAmount), 0)
+    FROM finance.Invoices
+    WHERE Status IN @UnpaidStatuses AND TotalAmount > PaidAmount
+      AND DueAtUtc < @Now AND CurrencyCode = @Currency
+    """, new { UnpaidStatuses = unpaidStatuses, Now = now, Currency = currency });
+
+Console.WriteLine($"\nD06 | Overdue Amount (EGP)\n{overdue:N2}");
+
 record CourseRow(string Code, string Title, decimal CreditHours, string DepartmentName);
 record LoginUser(long Id, string FirstName, byte Status);
 record AcademicTerm(int Id, string TermCode, string Name);
