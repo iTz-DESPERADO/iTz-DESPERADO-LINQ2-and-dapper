@@ -489,6 +489,35 @@ var seatsResult = examSeats.Select((hall, index) => new    // use index here to 
 PrintTable(seatsResult, ["Hall", "Seats Used", "First Student", "Last Student"]);
 
 
+// Q17
+
+
+var GPAleaderboard = db.StudentList
+    .OrderByDescending(student => student.CurrentGpa)
+    .ThenBy(student => student.StudentNumber)
+    .Index()
+    .Select(student => new
+    {
+        Rank = student.Index + 1,
+        StudentNumber = student.Item.StudentNumber,
+        StudentName = $"{student.Item.User.FirstName} {student.Item.User.LastName}",
+        GPA = student.Item.CurrentGpa
+    })
+    .ToList();
+
+var page3 = GPAleaderboard
+    .Skip((3 - 1) * 10)
+    .Take(10);
+
+var rank100 = GPAleaderboard.ElementAtOrDefault(99);  // rank 100
+
+if (rank100 != null)
+    page3 = page3.Append(rank100);
+
+// add 11 to parameter maxRows to show the rank 100 in leaderBoared .... already in the list because i added with append 
+PrintTable(page3, ["Rank", "Student Number", "Student Name", "GPA"]);   
+
+
 static void PrintTable<T>(IEnumerable<T> data, string[] columns, int maxRows = 3)
 {
     var items = data.ToList();
