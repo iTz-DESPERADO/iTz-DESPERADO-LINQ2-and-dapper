@@ -50,6 +50,39 @@ var teachesCsCourses = db.InstructorList
 PrintTable(teachesCsCourses, ["Instructor", "Academic Title", "Sections", "Different Courses"]);
 
 
+// Q03
+
+var averageList = db.SectionList
+    .SelectMany(
+        section => section.Enrollments,
+        (section, enrollment) => new
+        {
+            Term = section.Term.TermCode,
+            Department = section.Course.Department.Code,
+            enrollment.FinalScore
+        })
+    .Where(result => result.FinalScore != null)
+    .GroupBy(result => new
+    {
+        result.Term,
+        result.Department
+    })
+    .Where(group => group.Count() >= 50)
+    .Select(group => new
+    {
+        group.Key.Term,
+        group.Key.Department,
+        Graded = group.Count(),
+        AverageScore = Math.Round(group.Average(result => result.FinalScore!.Value), 2, MidpointRounding.AwayFromZero)
+    })
+    .OrderBy(result => result.Term)
+    .ThenByDescending(result => result.AverageScore);
+
+
+
+PrintTable(averageList, ["Term", "Department", "Graded", "Average Score"]);
+
+
 
 
 static void PrintTable<T>(IEnumerable<T> data, string[] columns, int maxRows = 3)
