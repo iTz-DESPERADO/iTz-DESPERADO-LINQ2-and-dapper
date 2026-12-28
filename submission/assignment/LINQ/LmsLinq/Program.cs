@@ -273,6 +273,45 @@ var remainingCourses = requiredCourses
 
 PrintTable(remainingCourses, ["Recommended Term", "Course Code", "Course Title"]);
 
+// Q10
+
+var busiestSection = db.SectionList
+    .Where(section => section.Term.TermCode == "2026-SPRING")
+    .Select(section => new
+    {
+        Section = section,
+        StudentsCount = section.Enrollments
+            .Count(enroll => enroll.EnrollmentStatusId == 1)
+    })
+    .Where(result => result.StudentsCount <= result.Section.Capacity)
+    .OrderByDescending(result => result.StudentsCount)
+    .FirstOrDefault();
+
+if (busiestSection is null)
+    return;
+
+var instructors = busiestSection.Section.Instructors
+    .Select(assignment => new
+    {
+        Section = busiestSection.Section.SectionCode,
+        Role = "Instructor",
+        assignment.Instructor.User.Email
+    });
+
+var students = busiestSection.Section.Enrollments
+    .Where(enroll => enroll.EnrollmentStatusId == 1)
+    .Select(enroll => new
+    {
+        Section = enroll.Section.SectionCode,
+        Role = "Student",
+        enroll.Student.User.Email
+    });
+
+var eachEmail = instructors.UnionBy(students, person => person.Email);
+
+
+PrintTable(eachEmail, ["Section", "Role", "Email"]);
+
 
 
 
