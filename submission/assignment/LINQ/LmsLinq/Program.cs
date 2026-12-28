@@ -240,6 +240,40 @@ var result = failedEnrollments
 PrintTable(result, ["Student Number", "Course Code", "Falied In", "Passed In", "Passing Score"]);
 
 
+// Q09
+
+
+var completedCourseIds = db.StudentList
+    .Where(student => student.StudentNumber == "S202000001")
+    .SelectMany(student => student.Enrollments)
+    .Where(enroll => enroll.EnrollmentStatus.Code == "COMPLETED")
+    .Select(enroll => enroll.Section.Course.Id);
+
+var requiredCourses = db.StudentList
+    .Where(student => student.StudentNumber == "S202000001")
+    .SelectMany(student => student.Memberships)
+    .Where(membership => membership.IsActive
+        && membership.Program.IsActive)
+    .SelectMany(membership => membership.Program.ProgramCourses)
+    .Where(programCourse => programCourse.IsRequired);
+
+var remainingCourses = requiredCourses
+    .ExceptBy(
+        completedCourseIds,
+        programCourse => programCourse.Course.Id
+    )
+    .Select(programCourse => new
+    {
+        programCourse.RecommendedTerm,
+        CourseCode = programCourse.Course.Code,
+        CourseTitle = programCourse.Course.Title
+    })
+    .OrderBy(result => result.RecommendedTerm)
+    .ThenBy(result => result.CourseCode);
+
+PrintTable(remainingCourses, ["Recommended Term", "Course Code", "Course Title"]);
+
+
 
 
 static void PrintTable<T>(IEnumerable<T> data, string[] columns, int maxRows = 3)
