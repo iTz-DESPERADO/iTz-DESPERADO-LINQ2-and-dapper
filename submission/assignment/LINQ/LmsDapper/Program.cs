@@ -183,6 +183,26 @@ var stats = await connection.QueryAsync<TermStats>("""
 foreach (var row in stats)
     Console.WriteLine($"{row.TermCode} | {row.Enrolled} | {row.Completed} | {row.Failed} | {row.AverageScore?.ToString("F2") ?? "N/A"}");
 
+// D09
+
+Console.WriteLine("\nD09 | Section → Course Title");
+
+var sections = await connection.QueryAsync<Section, Course, Section>("""
+    SELECT s.Id, s.SectionCode, c.Id, c.Code, c.Title
+    FROM delivery.Sections s
+    JOIN academic.Courses c ON c.Id = s.CourseId
+    WHERE s.TermId = @TermId
+    ORDER BY s.SectionCode, s.Id
+    """, (section, course) =>
+    {
+        section.Course = course;
+
+        return section;
+    }, new { TermId = term.Id }, splitOn: "Id");
+
+foreach (var section in sections)
+    Console.WriteLine($"{section.SectionCode} → {section.Course.Title}");
+
 record CourseRow(string Code, string Title, decimal CreditHours, string DepartmentName);
 record LoginUser(long Id, string FirstName, byte Status);
 record AcademicTerm(int Id, string TermCode, string Name);
@@ -190,3 +210,11 @@ record Dashboard(int ActiveStudents, int OpenSections, int UnpaidInvoices);
 record SectionExample(long Id, string SectionCode);
 record Announcement(DateTime PublishedAtUtc, string Title);
 record TermStats(string TermCode, int Enrolled, int Completed, int Failed, decimal? AverageScore);
+record Course(int Id, string Code, string Title);
+
+class Section
+{
+    public long Id { get; set; }
+    public string SectionCode { get; set; } = "";
+    public Course Course { get; set; } = null!;
+}
