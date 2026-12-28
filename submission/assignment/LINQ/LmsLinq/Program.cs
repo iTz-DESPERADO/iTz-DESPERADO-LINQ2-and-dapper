@@ -404,6 +404,26 @@ var gradeDistribution = grades
 PrintTable(gradeDistribution, ["Grade", "Students", "Percent"]);
 
 
+// Q14
+
+var studyPaths = db.ProgramList
+    .Where(program => program.IsActive)
+    .Select(program => new
+    {
+        Code = program.Code,
+        StudyPath = program.ProgramCourses
+            .Where(programCourse => programCourse.IsRequired)
+            .OrderBy(programCourse => programCourse.RecommendedTerm)
+            .ThenBy(programCourse => programCourse.Course.Code)
+            .Select(programCourse => programCourse.Course.Code)
+            .Take(5)
+            .Aggregate((current, next) => current + " → " + next)
+    })
+    .OrderBy(result => result.Code);
+
+PrintTable(studyPaths, ["Program Code", "Study Path"]);
+
+
 static void PrintTable<T>(IEnumerable<T> data, string[] columns, int maxRows = 3)
 {
     var items = data.ToList();
