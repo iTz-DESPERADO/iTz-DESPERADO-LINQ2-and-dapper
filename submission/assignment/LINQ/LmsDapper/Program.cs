@@ -160,9 +160,33 @@ foreach (var section in examples)
         : $"{section.SectionCode} (Id {section.Id}) | {announcement.PublishedAtUtc:u} | {announcement.Title}");
 }
 
+// D08
+
+Console.WriteLine("\nD08 | Term | Enrolled | Completed | Failed | Average Score");
+
+var stats = await connection.QueryAsync<TermStats>("""
+    SELECT t.TermCode, COUNT(*) AS Enrolled,
+           SUM(CASE WHEN es.Code = @Completed THEN 1 ELSE 0 END) AS Completed,
+           SUM(CASE WHEN es.Code = @Failed THEN 1 ELSE 0 END) AS Failed,
+           AVG(e.FinalScore) AS AverageScore
+    FROM delivery.Enrollments e
+    JOIN ref.EnrollmentStatuses es ON es.Id = e.EnrollmentStatusId
+    JOIN delivery.Sections s ON s.Id = e.SectionId
+    JOIN academic.Courses c ON c.Id = s.CourseId
+    JOIN delivery.AcademicTerms t ON t.Id = s.TermId
+    WHERE c.Code = @Code
+    GROUP BY t.Id, t.TermCode, t.StartDate
+    HAVING COUNT(*) >= @Minimum
+    ORDER BY t.StartDate, t.Id
+    """, new { Code = "CS101", Completed = "COMPLETED", Failed = "FAILED", Minimum = 20 });
+
+foreach (var row in stats)
+    Console.WriteLine($"{row.TermCode} | {row.Enrolled} | {row.Completed} | {row.Failed} | {row.AverageScore?.ToString("F2") ?? "N/A"}");
+
 record CourseRow(string Code, string Title, decimal CreditHours, string DepartmentName);
 record LoginUser(long Id, string FirstName, byte Status);
 record AcademicTerm(int Id, string TermCode, string Name);
 record Dashboard(int ActiveStudents, int OpenSections, int UnpaidInvoices);
 record SectionExample(long Id, string SectionCode);
 record Announcement(DateTime PublishedAtUtc, string Title);
+record TermStats(string TermCode, int Enrolled, int Completed, int Failed, decimal? AverageScore);
