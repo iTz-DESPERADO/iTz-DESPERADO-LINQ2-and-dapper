@@ -350,6 +350,34 @@ var missingPrerequisites = csStudents
 PrintTable(missingPrerequisites, ["StudentNumber", "EnrolledCourse", "MissingPrerequisite", "MinimumGrade"]);
 
 
+// Q12
+
+var overCapacity = db.SectionList
+    .Where(section => section.Term.TermCode == "2026-SPRING")
+    .Select(section => new
+    {
+        Section = section.SectionCode,
+        CourseCode = section.Course.Code,
+        Capacity = section.Capacity,
+        Enrolled = section.Enrollments
+            .Count(enroll => enroll.EnrollmentStatus.CountsTowardCapacity)
+    })
+    .Where(result => result.Enrolled > result.Capacity)
+    .Select(result => new
+    {
+        result.Section,
+        result.CourseCode,
+        result.Capacity,
+        result.Enrolled,
+        OverBy = result.Enrolled - result.Capacity
+    })
+    .ToDictionary(result => result.Section);
+
+
+PrintTable(overCapacity.Values
+    .OrderByDescending(result => result.OverBy)
+    .ThenBy(result => result.Section),
+    ["Section", "Course Code", "Capacity", "Enrolled", "Over By"]);
 
 
 static void PrintTable<T>(IEnumerable<T> data, string[] columns, int maxRows = 3)
