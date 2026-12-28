@@ -694,6 +694,35 @@ var instructorWorkload = db.SectionInstructorList
 PrintTable(instructorWorkload, ["Employee Number", "Instructor", "Credit Hours", "Sections", "Students"]);
 
 
+// Q24
+
+var paymentsLookup = db.PaymentList
+    .Where(payment => payment.PaidAtUtc?.Year == 2025)
+    .ToLookup(payment => payment.PaidAtUtc!.Value.Month);
+
+decimal runningTotal = 0;
+
+var monthlyPayments = Enumerable.Range(1, 12)
+    .Select(month =>
+    {
+        var collected = paymentsLookup[month]
+            .Sum(payment => payment.Amount);
+
+        runningTotal += collected;
+
+        return new
+        {
+            Month = new DateTime(2025, month, 1)
+                .ToString("MMM", System.Globalization.CultureInfo.InvariantCulture),
+            Collected = collected,
+            RunningTotal = runningTotal
+        };
+    })
+    .ToList();
+
+PrintTable(monthlyPayments, ["Month", "Collected (EGP)", "Running Total (EGP)"]);
+
+
 static void PrintTable<T>(IEnumerable<T> data, string[] columns, int maxRows = 3)
 {
     var items = data.ToList();
