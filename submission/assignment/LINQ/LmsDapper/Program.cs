@@ -219,6 +219,17 @@ var added = await connection.ExecuteAsync("""
 
 Console.WriteLine($"\nD10 | {added} modules added");
 
+// D11
+
+string[] codes = [code, "OLD101", "OLD102"];
+
+var retired = await connection.ExecuteAsync("""
+    UPDATE academic.Courses SET IsActive = @Retired
+    WHERE Code IN @Codes AND IsActive = @Active
+    """, new { Codes = codes, Retired = false, Active = true });
+
+Console.WriteLine($"\nD11 | {retired} {(retired == 1 ? "course" : "courses")} retired");
+
 record CourseRow(string Code, string Title, decimal CreditHours, string DepartmentName);
 record LoginUser(long Id, string FirstName, byte Status);
 record AcademicTerm(int Id, string TermCode, string Name);
