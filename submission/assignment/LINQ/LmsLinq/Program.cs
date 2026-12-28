@@ -458,6 +458,37 @@ var sections = db.CourseList
 PrintTable(sections, ["Course Code", "Busiest Section", "Students", "Quietest Section", "Students"]);
 
 
+// Q16
+
+int seates = 40;
+
+var examSeats = db.SectionList
+    .Where(section => section.Course.Code == "CS101" && section.Term.TermCode == "2026-SPRING")
+    .SelectMany(section => section.Enrollments)
+    .Where(enroll => enroll.EnrollmentStatusId == 1)
+    .Select(enroll => new
+    {
+        enroll.Section.Course.Code,
+        StudentNumber = enroll.Student.StudentNumber,
+        enroll.Student.User.FirstName,
+        enroll.Student.User.LastName
+    })
+    .OrderBy(result => result.LastName)
+    .ThenBy(result => result.FirstName)
+    .Chunk(seates);
+
+
+var seatsResult = examSeats.Select((hall, index) => new    // use index here to give each Hall number 
+{
+    Hall = $"Hall {index + 1}",
+    SeatsUsed = hall.Length,
+    FirstStudent = hall.First().StudentNumber,
+    LastStudent = hall.Last().StudentNumber
+});
+
+PrintTable(seatsResult, ["Hall", "Seats Used", "First Student", "Last Student"]);
+
+
 static void PrintTable<T>(IEnumerable<T> data, string[] columns, int maxRows = 3)
 {
     var items = data.ToList();
