@@ -1,3 +1,7 @@
+using ClosedXML.Excel;
+using static RepoDb.SqlConnectionExtension;
+using static RepoDb.SqlServerGlobalConfiguration;
+using Field = RepoDb.Field;
 using System.Data;
 using System.Text.Json;
 using Dapper;
@@ -373,6 +377,102 @@ using (var transaction = connection.BeginTransaction())
     Console.WriteLine($"copy {logs.Rows.Count:N0} rows copied in {eventCount / batchSize} batches");
 
     Console.WriteLine($"after LOGIN rows: {after:N0}");
+}
+
+// B02
+
+Console.WriteLine("\nB02 | Student updates");
+
+RepoDb.GlobalConfiguration.Setup().UseSqlServer();
+
+var students = await connection.QueryAsync<(string StudentNumber, decimal? CurrentGpa)>(
+    "SELECT StudentNumber, CurrentGpa FROM [identity].StudentProfiles");
+
+var studentNumbers = students.Select(s => s.StudentNumber).ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+var currentGpas = students.ToDictionary(s => s.StudentNumber, s => s.CurrentGpa, StringComparer.OrdinalIgnoreCase);
+
+var updates = new Dictionary<string, (decimal? Gpa, string? Phone)>(StringComparer.OrdinalIgnoreCase);
+
+int rows = 0, unknown = 0, invalid = 0, duplicates = 0;
+
+using (var workbook = new XLWorkbook(Path.Combine(AppContext.BaseDirectory, "student-updates.xlsx")))
+{
+    var sheet = workbook.Worksheet("Students");
+
+    foreach (var row in sheet.RowsUsed().Skip(1))
+    {
+        rows++;
+
+        var number = row.Cell(1).GetString().Trim();
+
+        if (!studentNumbers.Contains(number))
+        {
+            unknown++;
+
+            Console.WriteLine($"Row {row.RowNumber()}: unknown student number");
+
+            continue;
+        }
+
+        var gpaCell = row.Cell(2);
+
+        decimal? gpa = currentGpas[number];
+
+        if (!gpaCell.IsEmpty())
+        {
+            if (!gpaCell.TryGetValue<decimal>(out var value) || value < 0 || value > 4)
+            {
+                invalid++;
+
+                Console.WriteLine($"Row {row.RowNumber()}: invalid GPA");
+
+                continue;
+            }
+
+            gpa = Math.Round(value, 2, MidpointRounding.AwayFromZero);
+        }
+
+        var phone = row.Cell(3).GetString().Trim();
+
+        if (updates.ContainsKey(number))
+            duplicates++;
+
+        updates[number] = (gpa, phone.Length == 0 ? null : phone);
+    }
+}
+
+using var studentTable = new DataTable();
+
+studentTable.Columns.Add("StudentNumber", typeof(string));
+studentTable.Columns.Add("CurrentGpa", typeof(decimal));
+studentTable.Columns.Add("EmergencyContactPhone", typeof(string));
+
+foreach (var (number, update) in updates)
+    studentTable.Rows.Add(number, update.Gpa, update.Phone);
+
+Console.WriteLine($"Rows in file: {rows:N0}");
+
+Console.WriteLine($"Rejected: {unknown + invalid} ({unknown} unknown student number, {invalid} invalid GPA)");
+
+Console.WriteLine($"Duplicates removed: {duplicates:N0}");
+
+Console.WriteLine($"Sent to database: {studentTable.Rows.Count:N0}");
+
+using (var transaction = connection.BeginTransaction())
+{
+    var updated = await connection.BulkUpdateAsync(
+        "[identity].[StudentProfiles]",
+        studentTable,
+        qualifiers: Field.From("StudentNumber"),
+        transaction: transaction);
+
+    if (updated != studentTable.Rows.Count)
+        throw new InvalidOperationException("Unexpected number of updated students.");
+
+    transaction.Commit();
+
+    Console.WriteLine($"Updated in database: {updated:N0}");
 }
 
 record CourseRow(string Code, string Title, decimal CreditHours, string DepartmentName);
