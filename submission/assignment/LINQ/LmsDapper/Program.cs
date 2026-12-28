@@ -51,5 +51,26 @@ foreach (var email in new[] { existingEmail, "ghost@simulation.academy" })
     Console.WriteLine(user is null ? "wrong e-mail or password" : $"welcome {user.FirstName}");
 }
 
+// D03
+Console.WriteLine("\nD03 | Course creation");
+const string code = "CS999";
+var existingId = await connection.QueryFirstOrDefaultAsync<int?>(
+    "SELECT Id FROM academic.Courses WHERE Code = @Code", new { Code = code });
+int courseId;
+if (existingId.HasValue)
+{
+    courseId = existingId.Value;
+    Console.WriteLine($"{code} already exists (Id {courseId})");
+}
+else
+{
+    courseId = await connection.ExecuteScalarAsync<int>("""
+        INSERT INTO academic.Courses (DepartmentId, Code, Title, CreditHours)
+        OUTPUT INSERTED.Id
+        VALUES ((SELECT Id FROM academic.Departments WHERE Code = @Department), @Code, @Title, @Hours)
+        """, new { Department = "CS", Code = code, Title = "Cloud Security", Hours = 3 });
+    Console.WriteLine($"created {code}, Id {courseId}");
+}
+
 record CourseRow(string Code, string Title, decimal CreditHours, string DepartmentName);
 record LoginUser(long Id, string FirstName, byte Status);
