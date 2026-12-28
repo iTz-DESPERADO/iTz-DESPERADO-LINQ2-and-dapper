@@ -424,6 +424,40 @@ var studyPaths = db.ProgramList
 PrintTable(studyPaths, ["Program Code", "Study Path"]);
 
 
+// Q15
+
+var sections = db.CourseList
+    .Where(course => course.Department.Code == "CS")
+    .Select(course => new
+    {
+        CourseCode = course.Code,
+        Sections = course.Sections
+            .Where(section => section.Term.TermCode == "2026-SPRING")
+            .ToList()
+    })
+    .Where(course => course.Sections.Count > 1)
+    .Select(course =>
+    {
+        var busiest = course.Sections
+            .MaxBy(section => section.Enrollments.Count)!;
+
+        var quietest = course.Sections
+            .MinBy(section => section.Enrollments.Count)!;
+
+        return new
+        {
+            course.CourseCode,
+            BusiestSection = busiest.SectionCode,
+            BusiestStudents = busiest.Enrollments.Count,
+            QuietestSection = quietest.SectionCode,
+            QuietestStudents = quietest.Enrollments.Count
+        };
+    })
+    .OrderBy(result => result.CourseCode);
+
+PrintTable(sections, ["Course Code", "Busiest Section", "Students", "Quietest Section", "Students"]);
+
+
 static void PrintTable<T>(IEnumerable<T> data, string[] columns, int maxRows = 3)
 {
     var items = data.ToList();
