@@ -83,6 +83,33 @@ var averageList = db.SectionList
 PrintTable(averageList, ["Term", "Department", "Graded", "Average Score"]);
 
 
+// Q04
+
+var studentsOwedMoney =
+    db.InvoiceList
+    .AggregateBy(
+        invoice => invoice.Student,
+        (Count: 0, Owed: 0m),
+        (accumulator, invoice) => (
+            accumulator.Count + 1,
+            accumulator.Owed + (invoice.TotalAmount - invoice.PaidAmount)
+        )
+    )
+    .Where(result => result.Value.Owed > 15000m)
+    .Select(result => new
+    {
+        result.Key.StudentNumber,
+        StudentName = $"{result.Key.User.FirstName} {result.Key.User.LastName}",
+        Invoices = result.Value.Count,
+        Owed = result.Value.Owed
+    })
+    .OrderByDescending(result => result.Owed);
+
+
+
+PrintTable(studentsOwedMoney, ["Student Number", "Student Name", "Invoices", "Owed (EGP)"]);
+
+
 
 
 static void PrintTable<T>(IEnumerable<T> data, string[] columns, int maxRows = 3)
