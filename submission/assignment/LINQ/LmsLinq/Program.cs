@@ -110,6 +110,25 @@ var studentsOwedMoney =
 PrintTable(studentsOwedMoney, ["Student Number", "Student Name", "Invoices", "Owed (EGP)"]);
 
 
+// Q05
+
+var refundCandidates = db.InvoiceList
+    .Where(invoice => invoice.Term.TermCode == "2026-SPRING"
+        && !invoice.Student.Enrollments.Any(enrollment =>
+            enrollment.Section.Term.TermCode == "2026-SPRING"
+            && enrollment.EnrollmentStatus.Code == "ENROLLED"))
+    .Select(invoice => new
+    {
+        invoice.InvoiceNumber,
+        invoice.Student.StudentNumber,
+        Total = invoice.TotalAmount,
+        Paid = invoice.PaidAmount
+    })
+    .OrderByDescending(result => result.Paid);
+
+
+PrintTable(refundCandidates, ["Invoice Number", "Student Number", "Total (EGP)", "Paid (EGP)"]);
+
 
 
 static void PrintTable<T>(IEnumerable<T> data, string[] columns, int maxRows = 3)
