@@ -380,6 +380,30 @@ PrintTable(overCapacity.Values
     ["Section", "Course Code", "Capacity", "Enrolled", "Over By"]);
 
 
+
+// Q13
+
+var grades = db.SectionList
+    .Where(section => section.Term.TermCode == "2025-SPRING" &&
+                      section.Course.Department.Code == "CS")
+    .SelectMany(section => section.Enrollments)
+    .Where(enroll => enroll.FinalGrade != null)
+    .Select(enroll => enroll.FinalGrade!)
+    .ToList();
+
+var gradeDistribution = grades
+    .CountBy(grade => grade)
+    .Select(result => new
+    {
+        Grade = result.Key,
+        Students = result.Value,
+        Percent = $"{(decimal)result.Value / grades.Count * 100:F1}%"
+    })
+    .OrderBy(result => result.Grade);
+
+PrintTable(gradeDistribution, ["Grade", "Students", "Percent"]);
+
+
 static void PrintTable<T>(IEnumerable<T> data, string[] columns, int maxRows = 3)
 {
     var items = data.ToList();
