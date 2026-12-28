@@ -603,6 +603,44 @@ var riskStudents = db.EnrollmentList
 PrintTable(riskStudents, ["Student Number", "Course Code", "Status", "Enrolled On"]);
 
 
+// Q21
+
+var enrollmentsSessions = db.EnrollmentList
+    .Where(enroll => enroll.Section.Term.TermCode == "2026-SPRING" &&
+                     enroll.AttendanceRecords.Count >= 6)
+    .Select(enroll =>
+    {
+        var sessions = enroll.AttendanceRecords.Count;
+
+        var absences = enroll.AttendanceRecords
+            .Count(record => !record.AttendanceStatus.CountsAsPresent);
+
+        var absenceRate = (decimal)absences / sessions * 100;
+
+        return new
+        {
+            StudentNumber = enroll.Student.StudentNumber,
+            Section = enroll.Section.SectionCode,
+            Sessions = sessions,
+            Absences = absences,
+            AbsenceRate = absenceRate
+        };
+    })
+    .Where(result => result.AbsenceRate > 25)
+    .OrderByDescending(result => result.AbsenceRate)
+    .ThenBy(result => result.StudentNumber)
+    .Select(result => new
+    {
+        result.StudentNumber,
+        result.Section,
+        result.Sessions,
+        result.Absences,
+        AbsenceRate = $"{result.AbsenceRate:0.##}%"
+    });
+
+PrintTable(enrollmentsSessions, ["Student Number", "Section", "Sessions", "Absences", "Absence Rate"]);
+
+
 
 static void PrintTable<T>(IEnumerable<T> data, string[] columns, int maxRows = 3)
 {
