@@ -313,6 +313,43 @@ var eachEmail = instructors.UnionBy(students, person => person.Email);
 PrintTable(eachEmail, ["Section", "Role", "Email"]);
 
 
+// Q11
+
+var passedCourses = db.EnrollmentList
+    .Where(enrollment => enrollment.EnrollmentStatusId == 2)
+    .ToLookup(enrollment => (
+        enrollment.StudentId,
+        enrollment.Section.CourseId
+    ));
+
+var csStudents = db.SectionList
+    .Where(section =>
+        section.Term.TermCode == "2026-SPRING" &&
+        section.Course.Department.Code == "CS")
+    .SelectMany(section => section.Enrollments)
+    .Where(enrollment => enrollment.EnrollmentStatusId == 1);
+
+var missingPrerequisites = csStudents
+    .SelectMany(enrollment => enrollment.Section.Course.Prerequisites
+        .Where(prerequisite =>
+            !passedCourses[(
+                enrollment.StudentId,
+                prerequisite.PrerequisiteCourseId
+            )].Any(previous =>
+                previous.FinalScore >= prerequisite.MinimumGradePercent))
+        .Select(prerequisite => new
+        {
+            StudentNumber = enrollment.Student.StudentNumber,
+            EnrolledCourse = enrollment.Section.Course.Code,
+            MissingPrerequisite = prerequisite.PrerequisiteCourse.Code,
+            MinimumGrade = prerequisite.MinimumGradePercent
+        }))
+    .OrderBy(result => result.EnrolledCourse)
+    .ThenBy(result => result.StudentNumber);
+
+PrintTable(missingPrerequisites, ["StudentNumber", "EnrolledCourse", "MissingPrerequisite", "MinimumGrade"]);
+
+
 
 
 static void PrintTable<T>(IEnumerable<T> data, string[] columns, int maxRows = 3)
