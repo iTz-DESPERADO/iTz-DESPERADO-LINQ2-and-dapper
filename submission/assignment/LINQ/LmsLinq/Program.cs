@@ -667,6 +667,33 @@ PrintTable(hardestQuestions, ["Question Id", "Prompt (first 30 chars)", "Answers
 
 
 
+// Q23
+
+var instructorWorkload = db.SectionInstructorList
+    .Where(assignment =>
+        assignment.Section.Term.TermCode == "2026-SPRING")
+    .GroupBy(assignment => assignment.Instructor)
+    .Select(group => new
+    {
+        EmployeeNumber = group.Key.EmployeeNumber,
+
+        Instructor = $"{group.Key.User.FirstName} {group.Key.User.LastName}",
+
+        CreditHours = group.Sum(assignment =>
+            assignment.Section.Course.CreditHours),
+
+        Sections = group.Count(),
+
+        Students = group.Sum(assignment =>
+            assignment.Section.Enrollments.Count(enrollment =>
+                enrollment.EnrollmentStatusId == 1))
+    })
+    .Where(result => result.CreditHours > 12)
+    .OrderByDescending(result => result.CreditHours);
+
+PrintTable(instructorWorkload, ["Employee Number", "Instructor", "Credit Hours", "Sections", "Students"]);
+
+
 static void PrintTable<T>(IEnumerable<T> data, string[] columns, int maxRows = 3)
 {
     var items = data.ToList();
