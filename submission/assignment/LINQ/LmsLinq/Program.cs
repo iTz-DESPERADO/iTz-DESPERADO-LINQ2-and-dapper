@@ -723,6 +723,40 @@ var monthlyPayments = Enumerable.Range(1, 12)
 PrintTable(monthlyPayments, ["Month", "Collected (EGP)", "Running Total (EGP)"]);
 
 
+// Q25
+
+var successfulStudents = db.ProgramMembershipList
+    .Where(membership => membership.IsActive &&
+                         !membership.IsDeleted &&
+                         membership.Program.IsActive)
+    .Select(membership => new
+    {
+        Student = membership.Student,
+        ProgramCode = membership.Program.Code,
+        RequiredCourses = membership.Program.ProgramCourses
+            .Where(programCourse => programCourse.IsRequired &&
+                                    programCourse.RecommendedTerm == 1)
+            .ToList()
+    })
+    .Where(result => result.RequiredCourses.Count > 0 &&
+        result.RequiredCourses.All(programCourse =>
+            result.Student.Enrollments.Any(enrollment =>
+                enrollment.Section.CourseId == programCourse.CourseId &&
+                enrollment.EnrollmentStatusId == 2 &&
+                enrollment.FinalScore >= programCourse.Course.PassingScore)))
+    .Select(result => new
+    {
+        result.ProgramCode,
+        StudentNumber = result.Student.StudentNumber,
+        StudentName = $"{result.Student.User.FirstName} {result.Student.User.LastName}",
+        FirstTermCourses = result.RequiredCourses.Count
+    })
+    .OrderBy(result => result.ProgramCode)
+    .ThenBy(result => result.StudentNumber);
+
+PrintTable(successfulStudents, ["Program Code", "Student Number", "Student Name", "First-Term Courses"]);
+
+
 static void PrintTable<T>(IEnumerable<T> data, string[] columns, int maxRows = 3)
 {
     var items = data.ToList();
