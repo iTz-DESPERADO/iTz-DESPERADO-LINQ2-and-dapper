@@ -22,6 +22,35 @@ var readyCourses =
 PrintTable(readyCourses, ["Course Code", "Course Title", "Credit Hours", "Published Modules"]);
 
 
+// Q02 
+
+var teachesCsCourses = db.InstructorList
+    .SelectMany(
+        instructor => instructor.SectionAssignments,
+        (instructor, sectionAssignment) => new
+        {
+            Instructor = instructor,
+            Section = sectionAssignment.Section
+        })
+    .Where(result => result.Section.Term.TermCode == "2026-SPRING"
+        && result.Section.Course.Code.StartsWith("CS"))
+    .GroupBy(result => result.Instructor)
+    .Select(group => new
+    {
+        Instructor = $"{group.Key.User.FirstName} {group.Key.User.LastName}",
+        group.Key.AcademicTitle,
+        Sections = group.Count(),
+        DifferentCourses = group.Select(result => result.Section.Course.Code)
+            .Distinct()
+            .Count()
+    })
+    .OrderByDescending(result => result.Sections);
+
+
+PrintTable(teachesCsCourses, ["Instructor", "Academic Title", "Sections", "Different Courses"]);
+
+
+
 
 static void PrintTable<T>(IEnumerable<T> data, string[] columns, int maxRows = 3)
 {
