@@ -192,6 +192,53 @@ var completedStudents = db.SectionList
 PrintTable(completedStudents, ["Section", "Term", "Completed Students", "Lowest Score"]);
 
 
+// Q08
+
+
+var failedEnrollments = db.EnrollmentList
+    .Where(enroll => enroll.EnrollmentStatus.Code == "FAILED");
+
+var passedEnrollments = db.EnrollmentList
+    .Where(enroll => enroll.EnrollmentStatus.Code == "COMPLETED");
+
+var result = failedEnrollments
+    .Join(
+        passedEnrollments,
+        failed => new
+        {
+            failed.StudentId,
+            failed.Section.Course.Id
+        },
+        passed => new
+        {
+            passed.StudentId,
+            passed.Section.Course.Id
+        },
+        (failed, passed) => new
+        {
+            Failed = failed,
+            Passed = passed
+        })
+    .Where(result => result.Passed.Section.Term.StartDate > result.Failed.Section.Term.StartDate)
+    .Select(result => new
+    {
+        result.Failed.Student.StudentNumber,
+        result.Failed.Section.Course.Code,
+        FailedTerm = result.Failed.Section.Term.TermCode,
+        PassedTerm = result.Passed.Section.Term.TermCode,
+        result.Passed.FinalScore
+    }).DistinctBy(result => new
+    {
+        result.StudentNumber,
+        result.Code
+    })
+.OrderBy(result => result.StudentNumber);
+
+
+
+
+PrintTable(result, ["Student Number", "Course Code", "Falied In", "Passed In", "Passing Score"]);
+
 
 
 
