@@ -555,6 +555,32 @@ var termResult = lastFourTerms
 PrintTable(termResult, ["Course Code", "Term", "Average Score", "Change"]);
 
 
+// Q19
+
+var candidateStudents = db.StudentList
+    .Where(student => student.Invoices
+        .Any(invoice => invoice.Payments
+            .Any(payment => payment.PaymentMethodId == 4)))
+    .Select(student => student.Id)
+    .ToHashSet();
+
+var invoices = db.InvoiceList
+    .Where(invoice => candidateStudents.Contains(invoice.StudentId) &&
+                      invoice.TotalAmount > invoice.PaidAmount)
+    .GroupBy(invoice => invoice.Student)
+    .Select(group => new
+    {
+        StudentNumber = group.Key.StudentNumber,
+        StudentName = $"{group.Key.User.FirstName} {group.Key.User.LastName}",
+        OpenInvoices = group.Count(),
+        Remaining = group.Sum(invoice =>
+            invoice.TotalAmount - invoice.PaidAmount)
+    })
+    .OrderByDescending(result => result.Remaining);
+
+PrintTable(invoices, ["Student Number", "Student Name", "Open Invoices", "Remaining (EGP)"]);
+
+
 static void PrintTable<T>(IEnumerable<T> data, string[] columns, int maxRows = 3)
 {
     var items = data.ToList();
