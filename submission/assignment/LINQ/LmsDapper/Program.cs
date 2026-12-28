@@ -37,4 +37,19 @@ async Task PrintCourses(int page, string? department = null, string? title = nul
         Console.WriteLine($"{page} | {c.Code} | {c.Title} | {c.CreditHours} | {c.DepartmentName}");
 }
 
+// D02
+Console.WriteLine("\nD02 | Login");
+var existingEmail = await connection.QueryFirstAsync<string>("""
+    SELECT Email FROM [identity].Users WHERE Status = @Active AND IsDeleted = @Deleted ORDER BY Id
+    """, new { Active = 1, Deleted = false });
+
+foreach (var email in new[] { existingEmail, "ghost@simulation.academy" })
+{
+    var user = await connection.QuerySingleOrDefaultAsync<LoginUser>("""
+        SELECT Id, FirstName, Status FROM [identity].Users WHERE Email = @Email
+        """, new { Email = email });
+    Console.WriteLine(user is null ? "wrong e-mail or password" : $"welcome {user.FirstName}");
+}
+
 record CourseRow(string Code, string Title, decimal CreditHours, string DepartmentName);
+record LoginUser(long Id, string FirstName, byte Status);
