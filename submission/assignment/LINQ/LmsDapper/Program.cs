@@ -8,8 +8,11 @@ using var connection = new SqlConnection(connectionString);
 await connection.OpenAsync();
 
 // D01
+
 Console.WriteLine("D01 | Page | Course Code | Course Title | Credit Hours | Department");
+
 await PrintCourses(1, "CS", "data", 3);
+
 await PrintCourses(2);
 
 async Task PrintCourses(int page, string? department = null, string? title = null, decimal? minHours = null)
@@ -38,7 +41,9 @@ async Task PrintCourses(int page, string? department = null, string? title = nul
 }
 
 // D02
+
 Console.WriteLine("\nD02 | Login");
+
 var existingEmail = await connection.QueryFirstAsync<string>("""
     SELECT Email FROM [identity].Users WHERE Status = @Active AND IsDeleted = @Deleted ORDER BY Id
     """, new { Active = 1, Deleted = false });
@@ -48,18 +53,23 @@ foreach (var email in new[] { existingEmail, "ghost@simulation.academy" })
     var user = await connection.QuerySingleOrDefaultAsync<LoginUser>("""
         SELECT Id, FirstName, Status FROM [identity].Users WHERE Email = @Email
         """, new { Email = email });
+
     Console.WriteLine(user is null ? "wrong e-mail or password" : $"welcome {user.FirstName}");
 }
 
 // D03
+
 Console.WriteLine("\nD03 | Course creation");
+
 const string code = "CS999";
+
 var existingId = await connection.QueryFirstOrDefaultAsync<int?>(
     "SELECT Id FROM academic.Courses WHERE Code = @Code", new { Code = code });
 int courseId;
 if (existingId.HasValue)
 {
     courseId = existingId.Value;
+
     Console.WriteLine($"{code} already exists (Id {courseId})");
 }
 else
@@ -69,16 +79,39 @@ else
         OUTPUT INSERTED.Id
         VALUES ((SELECT Id FROM academic.Departments WHERE Code = @Department), @Code, @Title, @Hours)
         """, new { Department = "CS", Code = code, Title = "Cloud Security", Hours = 3 });
+
     Console.WriteLine($"created {code}, Id {courseId}");
 }
 
 // D04
+
 var term = await connection.QueryFirstAsync<AcademicTerm>("""
     SELECT TOP (1) Id, TermCode, Name FROM delivery.AcademicTerms
     WHERE Status = @Current ORDER BY StartDate DESC, Id DESC
     """, new { Current = 1 });
+
 Console.WriteLine($"\nD04 | Term Code | Term Name\n{term.TermCode} | {term.Name}");
+
+// D05
+
+int[] unpaidStatuses = [2, 3, 6];
+
+var dashboard = await connection.QuerySingleAsync<Dashboard>("""
+    SELECT
+        (SELECT COUNT(*) FROM [identity].StudentProfiles sp
+         JOIN [identity].Users u ON u.Id = sp.UserId
+         WHERE u.Status = @Active AND u.IsDeleted = @Deleted) AS ActiveStudents,
+        (SELECT COUNT(*) FROM delivery.Sections
+         WHERE TermId = @TermId AND Status = @Open) AS OpenSections,
+        (SELECT COUNT(*) FROM finance.Invoices
+         WHERE Status IN @UnpaidStatuses AND TotalAmount > PaidAmount) AS UnpaidInvoices
+    """, new { Active = 1, Deleted = false, TermId = term.Id, Open = 1, UnpaidStatuses = unpaidStatuses });
+
+Console.WriteLine("\nD05 | Active Students | Open Sections | Unpaid Invoices");
+
+Console.WriteLine($"{dashboard.ActiveStudents} | {dashboard.OpenSections} | {dashboard.UnpaidInvoices}");
 
 record CourseRow(string Code, string Title, decimal CreditHours, string DepartmentName);
 record LoginUser(long Id, string FirstName, byte Status);
 record AcademicTerm(int Id, string TermCode, string Name);
+record Dashboard(int ActiveStudents, int OpenSections, int UnpaidInvoices);
