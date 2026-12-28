@@ -230,6 +230,86 @@ var retired = await connection.ExecuteAsync("""
 
 Console.WriteLine($"\nD11 | {retired} {(retired == 1 ? "course" : "courses")} retired");
 
+// D12
+
+Console.WriteLine("\nD12 | Cashier");
+
+var invoiceId = await connection.QueryFirstOrDefaultAsync<long?>("""
+    SELECT TOP (1) Id FROM finance.Invoices
+    WHERE Status IN @UnpaidStatuses AND TotalAmount > PaidAmount
+      AND CurrencyCode = @Currency AND IssuedAtUtc IS NOT NULL
+    ORDER BY IssuedAtUtc, Id
+    """, new { UnpaidStatuses = unpaidStatuses, Currency = currency });
+
+if (invoiceId is null)
+{
+    Console.WriteLine("No unpaid invoices");
+}
+else
+{
+    var cashierId = await connection.QueryFirstAsync<long>("""
+        SELECT TOP (1) u.Id FROM [identity].Users u
+        JOIN [identity].UserRoles ur ON ur.UserId = u.Id
+        JOIN [identity].Roles r ON r.Id = ur.RoleId
+        WHERE r.Code = @Role AND u.Status = @Active AND u.IsDeleted = @Deleted AND ur.IsDeleted = @Deleted
+        ORDER BY u.Id
+        """, new { Role = "FINANCE_OFFICER", Active = 1, Deleted = false });
+
+    var remaining = await Pay(invoiceId.Value, 500m, cashierId);
+
+    if (remaining.HasValue)
+        await Pay(invoiceId.Value, remaining.Value + 1m, cashierId);
+}
+
+async Task<decimal?> Pay(long id, decimal amount, long cashierId)
+{
+    using var transaction = connection.BeginTransaction();
+
+    var paymentId = await connection.ExecuteScalarAsync<long>("""
+        INSERT INTO finance.Payments
+            (InvoiceId, PaymentMethodId, Amount, CurrencyCode, PaidAtUtc, CreatedByUserId, Kind, Status)
+        OUTPUT INSERTED.Id
+        VALUES (@Id, (SELECT Id FROM ref.PaymentMethods WHERE Code = @Method),
+                @Amount, @Currency, @PaidAt, @CashierId, @Kind, @Succeeded)
+        """, new
+    {
+        Id = id, Method = "CASH", Amount = amount, Currency = currency,
+        PaidAt = DateTime.UtcNow, CashierId = cashierId, Kind = 1, Succeeded = 2
+    }, transaction);
+
+    var updated = await connection.ExecuteAsync("""
+        UPDATE finance.Invoices
+        SET PaidAmount = PaidAmount + @Amount,
+            Status = CASE WHEN PaidAmount + @Amount = TotalAmount THEN @Paid
+                          WHEN Status = @Overdue THEN @Overdue ELSE @Partial END
+        WHERE Id = @Id AND Status IN @UnpaidStatuses AND CurrencyCode = @Currency
+          AND TotalAmount - PaidAmount >= @Amount
+        """, new
+    {
+        Id = id, Amount = amount, UnpaidStatuses = unpaidStatuses, Currency = currency,
+        Paid = 4, Overdue = 6, Partial = 3
+    }, transaction);
+
+    if (updated != 1)
+    {
+        transaction.Rollback();
+
+        Console.WriteLine("rolled back: payment is more than the remaining amount");
+
+        return null;
+    }
+
+    var balance = await connection.ExecuteScalarAsync<decimal>(
+        "SELECT TotalAmount - PaidAmount FROM finance.Invoices WHERE Id = @Id",
+        new { Id = id }, transaction);
+
+    transaction.Commit();
+
+    Console.WriteLine($"payment {paymentId} recorded, remaining {balance:F2} EGP");
+
+    return balance;
+}
+
 record CourseRow(string Code, string Title, decimal CreditHours, string DepartmentName);
 record LoginUser(long Id, string FirstName, byte Status);
 record AcademicTerm(int Id, string TermCode, string Name);
