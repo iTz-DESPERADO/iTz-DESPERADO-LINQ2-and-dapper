@@ -641,6 +641,31 @@ var enrollmentsSessions = db.EnrollmentList
 PrintTable(enrollmentsSessions, ["Student Number", "Section", "Sessions", "Absences", "Absence Rate"]);
 
 
+// Q22
+
+
+var hardestQuestions = db.QuestionList
+    .Where(question => question.Choices.Any() && question.AttemptAnswers.Count >= 50)
+    .Select(question => new
+    {
+        question.Id,
+        Prompt = question.Prompt.Length > 30 ? $"{question.Prompt[..30]}..." : question.Prompt,
+        Answers = question.AttemptAnswers.Count,
+        Correct = (decimal)question.AttemptAnswers.Count(answer => answer.SelectedChoice?.IsCorrect == true) / question.AttemptAnswers.Count * 100
+    })
+    .OrderBy(result => result.Correct)
+    .Take(10)
+    .Select(result => new
+    {
+        result.Id,
+        result.Prompt,
+        result.Answers,
+        Correct = $"{result.Correct:F1}%"
+    });
+
+PrintTable(hardestQuestions, ["Question Id", "Prompt (first 30 chars)", "Answers", "Correct"]);
+
+
 
 static void PrintTable<T>(IEnumerable<T> data, string[] columns, int maxRows = 3)
 {
