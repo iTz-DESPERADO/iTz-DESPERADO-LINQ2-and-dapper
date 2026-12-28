@@ -72,5 +72,13 @@ else
     Console.WriteLine($"created {code}, Id {courseId}");
 }
 
+// D04
+var term = await connection.QueryFirstAsync<AcademicTerm>("""
+    SELECT TOP (1) Id, TermCode, Name FROM delivery.AcademicTerms
+    WHERE Status = @Current ORDER BY StartDate DESC, Id DESC
+    """, new { Current = 1 });
+Console.WriteLine($"\nD04 | Term Code | Term Name\n{term.TermCode} | {term.Name}");
+
 record CourseRow(string Code, string Title, decimal CreditHours, string DepartmentName);
 record LoginUser(long Id, string FirstName, byte Status);
+record AcademicTerm(int Id, string TermCode, string Name);
