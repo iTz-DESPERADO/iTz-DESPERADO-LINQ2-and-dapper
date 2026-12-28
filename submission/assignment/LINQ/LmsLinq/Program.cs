@@ -518,6 +518,43 @@ if (rank100 != null)
 PrintTable(page3, ["Rank", "Student Number", "Student Name", "GPA"]);   
 
 
+
+// Q18
+
+
+var mostGradedCourse = db.CourseList
+    .MaxBy(course => course.Sections
+        .SelectMany(section => section.Enrollments)
+        .Count(enrollment => enrollment.FinalScore != null))!;
+
+var lastFourTerms = mostGradedCourse.Sections
+    .SelectMany(section => section.Enrollments)
+    .Where(enrollment => enrollment.FinalScore != null)
+    .GroupBy(enrollment => enrollment.Section.Term)
+    .Select(group => new
+    {
+        Term = group.Key.TermCode,
+        StartDate = group.Key.StartDate,
+        AverageScore = group.Average(enrollment =>
+            enrollment.FinalScore!.Value)
+    })
+    .OrderBy(result => result.StartDate)
+    .TakeLast(4)
+    .ToList();
+
+var termResult = lastFourTerms
+    .Zip(lastFourTerms.Skip(1), (previous, current) => new
+    {
+        CourseCode = mostGradedCourse.Code,
+        Term = current.Term,
+        AverageScore = current.AverageScore.ToString("F2"),
+        Change = (current.AverageScore - previous.AverageScore)
+            .ToString("+0.00;-0.00;0.00")
+    });
+
+PrintTable(termResult, ["Course Code", "Term", "Average Score", "Change"]);
+
+
 static void PrintTable<T>(IEnumerable<T> data, string[] columns, int maxRows = 3)
 {
     var items = data.ToList();
