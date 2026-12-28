@@ -203,6 +203,22 @@ var sections = await connection.QueryAsync<Section, Course, Section>("""
 foreach (var section in sections)
     Console.WriteLine($"{section.SectionCode} → {section.Course.Title}");
 
+// D10
+
+var modules = new List<string> { "Introduction", "Threat Models", "Cloud IAM", "Final Project" }
+    .Select((title, index) => new { CourseId = courseId, Title = title, SortOrder = index + 1 })
+    .ToList();
+
+// Dapper executes the command once per list item
+var added = await connection.ExecuteAsync("""
+    INSERT INTO content.CourseModules (CourseId, Title, SortOrder)
+    SELECT @CourseId, @Title, @SortOrder
+    WHERE NOT EXISTS (SELECT 1 FROM content.CourseModules
+                      WHERE CourseId = @CourseId AND SortOrder = @SortOrder)
+    """, modules);
+
+Console.WriteLine($"\nD10 | {added} modules added");
+
 record CourseRow(string Code, string Title, decimal CreditHours, string DepartmentName);
 record LoginUser(long Id, string FirstName, byte Status);
 record AcademicTerm(int Id, string TermCode, string Name);
