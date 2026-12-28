@@ -130,6 +130,48 @@ var refundCandidates = db.InvoiceList
 PrintTable(refundCandidates, ["Invoice Number", "Student Number", "Total (EGP)", "Paid (EGP)"]);
 
 
+// Q06
+
+var everyAcademicTerms = db.AcademicTermList
+    .LeftJoin(
+        db.InvoiceList,
+        term => term.Id,
+        invoice => invoice.TermId,
+        (term, invoice) => new
+        {
+            Term = term.TermCode,
+            Invoice = invoice
+        })
+    .GroupBy(result => result.Term)
+    .Select(group => new
+    {
+        Term = group.Key,
+        Invoices = group.Count(result => result.Invoice != null),
+        Billed = group.Sum(result => result.Invoice?.TotalAmount ?? 0m),
+        Collected = group.Sum(result => result.Invoice?.PaidAmount ?? 0m)
+    })
+    .OrderBy(result => result.Billed);
+
+PrintTable(everyAcademicTerms, ["Term", "Invoices", "Billed (EGP)", "Collected (EGP)"]);
+
+
+//var everyAcademicTerms = db.AcademicTermList        هدا الحل التاني
+//    .GroupJoin(
+//    db.InvoiceList,
+//    term => term.Id,
+//    invoice => invoice.TermId,
+//    (term, invoices) => new
+//    {
+//        Term = term.TermCode,
+//        Invoices = invoices.Count(),
+//        Billed = invoices.Sum(invoice => invoice.TotalAmount),
+//        Collected = invoices.Sum(invoice => invoice.PaidAmount)
+//    }
+//    ).OrderBy(result => result.Billed); 
+
+
+
+
 
 static void PrintTable<T>(IEnumerable<T> data, string[] columns, int maxRows = 3)
 {
