@@ -581,6 +581,29 @@ var invoices = db.InvoiceList
 PrintTable(invoices, ["Student Number", "Student Name", "Open Invoices", "Remaining (EGP)"]);
 
 
+
+// Q20
+
+var riskStudents = db.EnrollmentList
+    .OrderByDescending(enrollment => enrollment.EnrolledAtUtc)
+    .ThenByDescending(enrollment => enrollment.Id)
+    .DistinctBy(enrollment => enrollment.StudentId)
+    .Where(enrollment =>
+        enrollment.EnrollmentStatusId == 3 ||
+        enrollment.EnrollmentStatusId == 6)
+    .Select(enrollment => new
+    {
+        StudentNumber = enrollment.Student.StudentNumber,
+        CourseCode = enrollment.Section.Course.Code,
+        Status = enrollment.EnrollmentStatus.Name,
+        EnrolledOn = enrollment.EnrolledAtUtc.ToString("yyyy-MM-dd")
+    })
+    .OrderBy(result => result.StudentNumber);
+
+PrintTable(riskStudents, ["Student Number", "Course Code", "Status", "Enrolled On"]);
+
+
+
 static void PrintTable<T>(IEnumerable<T> data, string[] columns, int maxRows = 3)
 {
     var items = data.ToList();
