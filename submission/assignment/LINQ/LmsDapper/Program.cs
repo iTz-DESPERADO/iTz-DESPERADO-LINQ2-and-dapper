@@ -126,7 +126,43 @@ var overdue = await connection.ExecuteScalarAsync<decimal>("""
 
 Console.WriteLine($"\nD06 | Overdue Amount (EGP)\n{overdue:N2}");
 
+// D07
+
+Console.WriteLine("\nD07 | Section | Published At | Title");
+
+const int published = 2;
+
+var examples = await connection.QueryAsync<SectionExample>("""
+    SELECT * FROM (
+        SELECT TOP (1) s.Id, s.SectionCode FROM delivery.Sections s
+        WHERE EXISTS (SELECT 1 FROM communication.Announcements a
+                      WHERE a.SectionId = s.Id AND a.Status = @Published AND a.PublishedAtUtc <= @Now)
+        ORDER BY s.Id
+    ) AS WithNews
+    UNION ALL
+    SELECT * FROM (
+        SELECT TOP (1) s.Id, s.SectionCode FROM delivery.Sections s
+        WHERE NOT EXISTS (SELECT 1 FROM communication.Announcements a WHERE a.SectionId = s.Id)
+        ORDER BY s.Id
+    ) AS WithoutNews
+    """, new { Published = published, Now = now });
+
+foreach (var section in examples)
+{
+    var announcement = await connection.QueryFirstOrDefaultAsync<Announcement>("""
+        SELECT TOP (1) PublishedAtUtc, Title FROM communication.Announcements
+        WHERE SectionId = @SectionId AND Status = @Published AND PublishedAtUtc <= @Now
+        ORDER BY PublishedAtUtc DESC, Id DESC
+        """, new { SectionId = section.Id, Published = published, Now = now });
+
+    Console.WriteLine(announcement is null
+        ? $"{section.SectionCode} (Id {section.Id}) | No announcements yet"
+        : $"{section.SectionCode} (Id {section.Id}) | {announcement.PublishedAtUtc:u} | {announcement.Title}");
+}
+
 record CourseRow(string Code, string Title, decimal CreditHours, string DepartmentName);
 record LoginUser(long Id, string FirstName, byte Status);
 record AcademicTerm(int Id, string TermCode, string Name);
 record Dashboard(int ActiveStudents, int OpenSections, int UnpaidInvoices);
+record SectionExample(long Id, string SectionCode);
+record Announcement(DateTime PublishedAtUtc, string Title);
