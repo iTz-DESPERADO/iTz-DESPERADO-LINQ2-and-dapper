@@ -1,0 +1,104 @@
+﻿using LmsLinq.Data;
+
+// Pure C# (.NET 10) in-memory LMS — practice LINQ against real-shaped data.
+var db = LmsDb.CreateSeeded(seed: 42);
+
+
+// Q01
+
+var readyCourses =
+    db.CourseList
+    .Where(course => course.Code.StartsWith("AI") && course.IsActive && course.CreditHours >= 3 && course.Modules.Any(module => module.IsPublished))
+    .Select(course => new
+    {
+        course.Code,
+        course.Title,
+        course.CreditHours,
+        PublishedModules = course.Modules.Count(module => module.IsPublished)
+    })
+    .OrderByDescending(course => course.CreditHours)
+    .ThenBy(course => course.Title);
+
+PrintTable(readyCourses, ["Course Code", "Course Title", "Credit Hours", "Published Modules"]);
+
+
+
+static void PrintTable<T>(IEnumerable<T> data, string[] columns, int maxRows = 3)
+{
+    var items = data.ToList();
+
+    if (items.Count == 0)
+    {
+        Console.WriteLine("No data found.");
+        return;
+    }
+
+    var properties = typeof(T).GetProperties()
+        .Where(property => property.CanRead
+            && property.GetIndexParameters().Length == 0
+            && property.GetMethod?.IsStatic == false)
+        .ToArray();
+
+    if (columns.Length != properties.Length)
+        throw new ArgumentException("Invalid number of columns.");
+
+    // Format values
+    static string FormatValue(object? value) => value switch
+    {
+        decimal number => number.ToString("#,##0.##",
+            System.Globalization.CultureInfo.InvariantCulture),
+
+        double number => number.ToString("#,##0.##",
+            System.Globalization.CultureInfo.InvariantCulture),
+
+        null => "",
+
+        _ => value.ToString() ?? ""
+    };
+
+    // Prepare formatted rows
+    var rows = items.Take(maxRows)
+        .Select(item => properties
+            .Select(property => FormatValue(property.GetValue(item)))
+            .ToArray())
+        .ToList();
+
+    // Calculate column widths
+    int[] widths = columns.Select((column, index) =>
+        Math.Max(
+            column.Length,
+            rows.Select(row => row[index].Length)
+                .DefaultIfEmpty(0).Max()
+        ) + 4
+    ).ToArray();
+
+    // Print headers
+    Console.ForegroundColor = ConsoleColor.Cyan;
+
+    for (int i = 0; i < columns.Length; i++)
+        Console.Write(columns[i].PadRight(widths[i]));
+
+    Console.ResetColor();
+    Console.WriteLine();
+    Console.WriteLine(new string('-', widths.Sum()));
+
+    // Print values
+    foreach (var row in rows)
+    {
+        for (int i = 0; i < row.Length; i++)
+            Console.Write(row[i].PadRight(widths[i]));
+
+        Console.WriteLine();
+    }
+
+    // Print remaining rows count
+    if (items.Count > maxRows)
+    {
+        Console.ForegroundColor = ConsoleColor.DarkGray;
+        Console.WriteLine($"... {items.Count - maxRows} more rows");
+        Console.ResetColor();
+    }
+
+
+    Console.WriteLine("\n\n\n");
+}
