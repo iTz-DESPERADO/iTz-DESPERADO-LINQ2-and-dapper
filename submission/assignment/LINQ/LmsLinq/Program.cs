@@ -170,6 +170,28 @@ PrintTable(everyAcademicTerms, ["Term", "Invoices", "Billed (EGP)", "Collected (
 //    ).OrderBy(result => result.Billed); 
 
 
+// Q07
+
+var completedStudents = db.SectionList
+    .Select(section => new
+    {
+        Section = section,
+        Completed = section.Enrollments
+            .Where(enrollment =>
+                enrollment.EnrollmentStatus.Code == "COMPLETED")
+    })
+    .Where(result => result.Completed.Count() >= 10 && result.Completed.All(enroll => enroll.FinalScore >= result.Section.Course.PassingScore))
+    .Select(result => new
+    {
+        result.Section.SectionCode,
+        result.Section.Term.TermCode,
+        CompletedStudents = result.Completed.Count(),
+        LowestScore = result.Completed.Min(enroll => enroll.FinalScore)
+    });
+
+PrintTable(completedStudents, ["Section", "Term", "Completed Students", "Lowest Score"]);
+
+
 
 
 
