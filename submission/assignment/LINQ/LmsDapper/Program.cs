@@ -1,3 +1,4 @@
+using System.Data;
 using System.Text.Json;
 using Dapper;
 using Microsoft.Data.SqlClient;
@@ -308,6 +309,70 @@ async Task<decimal?> Pay(long id, decimal amount, long cashierId)
     Console.WriteLine($"payment {paymentId} recorded, remaining {balance:F2} EGP");
 
     return balance;
+}
+
+// B01
+
+Console.WriteLine("\nB01 | Gateway login events");
+
+var userIds = (await connection.QueryAsync<long>("SELECT Id FROM [identity].Users ORDER BY Id")).ToList();
+
+if (userIds.Count == 0)
+    throw new InvalidOperationException("No users available for the login events.");
+
+const int eventCount = 50_000;
+const int batchSize = 5_000;
+const string actionCode = "LOGIN";
+
+var startUtc = new DateTime(2025, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+
+using var logs = new DataTable();
+
+logs.Columns.Add("OccurredAtUtc", typeof(DateTime)).DateTimeMode = DataSetDateTime.Utc;
+logs.Columns.Add("ActorUserId", typeof(long));
+logs.Columns.Add("ActionCode", typeof(string));
+logs.Columns.Add("EntitySchema", typeof(string));
+logs.Columns.Add("EntityName", typeof(string));
+logs.Columns.Add("EntityKey", typeof(string));
+
+for (int i = 0; i < eventCount; i++)
+{
+    var userId = userIds[i % userIds.Count];
+
+    logs.Rows.Add(startUtc.AddMinutes(i), userId, actionCode, "identity", "Users", userId.ToString());
+}
+
+const string countLogins = "SELECT COUNT(*) FROM operations.AuditLogs WHERE ActionCode = @ActionCode";
+
+using (var transaction = connection.BeginTransaction())
+{
+    var parameters = new { ActionCode = actionCode };
+
+    var before = await connection.ExecuteScalarAsync<int>(countLogins, parameters, transaction);
+
+    using var bulkCopy = new SqlBulkCopy(connection, SqlBulkCopyOptions.Default, transaction)
+    {
+        DestinationTableName = "operations.AuditLogs",
+        BatchSize = batchSize
+    };
+
+    foreach (DataColumn column in logs.Columns)
+        bulkCopy.ColumnMappings.Add(column.ColumnName, column.ColumnName);
+
+    await bulkCopy.WriteToServerAsync(logs);
+
+    var after = await connection.ExecuteScalarAsync<int>(countLogins, parameters, transaction);
+
+    if (after - before != eventCount)
+        throw new InvalidOperationException("Unexpected number of LOGIN rows.");
+
+    transaction.Commit();
+
+    Console.WriteLine($"before LOGIN rows: {before:N0}");
+
+    Console.WriteLine($"copy {logs.Rows.Count:N0} rows copied in {eventCount / batchSize} batches");
+
+    Console.WriteLine($"after LOGIN rows: {after:N0}");
 }
 
 record CourseRow(string Code, string Title, decimal CreditHours, string DepartmentName);
